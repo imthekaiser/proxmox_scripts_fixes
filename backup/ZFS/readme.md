@@ -24,8 +24,12 @@ Script can also send to remote systems via SSH.
 (if using multiple scripts, make all of them executable, including iterate_bbackups.sh)
 
 Changelog:
+12-29-2026
+- rsync mode: copying the parent dataset no longer empties the backups of its child datasets first.
+- iterate_backups.sh: it no longer starts itself, takes the directory as an argument, stops when the directory does not exist, and returns an error when one of the scripts failed.
+
 6-8-2026
 - Script would not overwrite sanoid.conf if it already exists, making snapshot retention changes via the script impossible.  It now overrides sanoid.conf when you change the retention limits in the script.
 - Improved logging around snapshot pruning.
-- Added Destination Pruning, with it's own retention policy.  Only works with replication="zfs" and locally.  Not configured for remote SSH destination pruning.
+- Added Destination Pruning, with it's own retention policy.  Only works with replication="zfs", locally and over SSH.
 - made script more portable by replacing hardcoded /usr/local/sbin/sanoid with portable variables.
