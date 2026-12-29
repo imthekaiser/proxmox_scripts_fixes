@@ -551,6 +551,7 @@ rsync_one_dataset() {
 
   # A child dataset is only an empty folder in its parent's snapshot. Leave the children out of
   # the parent's copy, or --delete empties their backups before each child is copied itself.
+  # A link at a child's path is neither copied nor kept: the child would be copied through it.
   local datasets child
   local -a excludes=()
   if ! datasets=$("${zfs_cmd}" list -r -H -o name "${dataset}"); then
@@ -558,7 +559,7 @@ rsync_one_dataset() {
     return 1
   fi
   while IFS= read -r child; do
-    [ "${child}" = "${dataset}" ] || excludes+=("--exclude=/${child#"${dataset}"/}/")
+    [ "${child}" = "${dataset}" ] || excludes+=("--filter=hide /${child#"${dataset}"/}" "--filter=protect /${child#"${dataset}"/}/")
   done <<< "${datasets}"
 
   log "Creating temporary ZFS snapshot for rsync: ${dataset}@${snapshot_name}"
