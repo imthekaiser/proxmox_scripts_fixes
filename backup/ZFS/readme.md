@@ -24,6 +24,11 @@ Script can also send to remote systems via SSH.
 (if using multiple scripts, make all of them executable, including iterate_bbackups.sh)
 
 Changelog:
+12-29-2026
+- rsync mode: copying the parent dataset no longer empties the backups of its child datasets first.
+- rsync mode over SSH: all child datasets are copied, not only the first one.
+- iterate_backups.sh: it no longer starts itself, takes the directory as an argument as described above, stops when the directory does not exist, and returns an error when one of the scripts failed.
+
 6-8-2026
 - Script would not overwrite sanoid.conf if it already exists, making snapshot retention changes via the script impossible.  It now overrides sanoid.conf when you change the retention limits in the script.
 - Improved logging around snapshot pruning.

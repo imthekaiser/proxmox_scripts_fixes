@@ -141,7 +141,8 @@ remote_target() {
 }
 
 remote_run() {
-  "${ssh_cmd}" "$(remote_target)" "$@"
+  # -n: without it, ssh swallows the list of child datasets that is still to be copied.
+  "${ssh_cmd}" -n "$(remote_target)" "$@"
 }
 
 get_dataset_mountpoint() {
@@ -548,6 +549,19 @@ rsync_one_dataset() {
   local previous_backup=""
   local -a link_dest_arg=()
 
+  # A child dataset is only an empty folder in its parent's snapshot. Leave the children out of
+  # the parent's copy, or --delete empties their backups before each child is copied itself.
+  # A link at a child's path is neither copied nor kept: the child would be copied through it.
+  local datasets child
+  local -a excludes=()
+  if ! datasets=$("${zfs_cmd}" list -r -H -o name "${dataset}"); then
+    warn "Failed to list the child datasets of ${dataset}. Nothing was copied for it."
+    return 1
+  fi
+  while IFS= read -r child; do
+    [ "${child}" = "${dataset}" ] || excludes+=("--filter=hide /${child#"${dataset}"/}" "--filter=protect /${child#"${dataset}"/}/")
+  done <<< "${datasets}"
+
   log "Creating temporary ZFS snapshot for rsync: ${dataset}@${snapshot_name}"
   if ! "${zfs_cmd}" snapshot "${dataset}@${snapshot_name}"; then
     warn "Failed to create temporary ZFS snapshot: ${dataset}@${snapshot_name}"
@@ -585,12 +599,12 @@ rsync_one_dataset() {
 
   local status=0
   if [ "${destination_remote}" = "yes" ]; then
-    if ! "${rsync_cmd}" -azvh --delete "${link_dest_arg[@]}" -e ssh "${snapshot_mount_point}/" "$(remote_target):${rsync_destination}/"; then
+    if ! "${rsync_cmd}" -azvh --delete "${excludes[@]}" "${link_dest_arg[@]}" -e ssh "${snapshot_mount_point}/" "$(remote_target):${rsync_destination}/"; then
       warn "rsync replication failed from ${dataset} to remote destination: $(remote_target):${rsync_destination}"
       status=1
     fi
   else
-    if ! "${rsync_cmd}" -avh --delete "${link_dest_arg[@]}" "${snapshot_mount_point}/" "${rsync_destination}/"; then
+    if ! "${rsync_cmd}" -avh --delete "${excludes[@]}" "${link_dest_arg[@]}" "${snapshot_mount_point}/" "${rsync_destination}/"; then
       warn "rsync replication failed from ${dataset} to local destination: ${rsync_destination}"
       status=1
     fi
@@ -622,7 +636,10 @@ rsync_replication() {
   rsync_one_dataset "${source_path}" "${snapshot_name}" "${destination}" "" || return 1
 
   local child_datasets
-  child_datasets=$("${zfs_cmd}" list -r -H -o name "${source_path}" | tail -n +2)
+  child_datasets=$("${zfs_cmd}" list -r -H -o name "${source_path}" | tail -n +2) || {
+    warn "Failed to list the child datasets of ${source_path}. They were not copied."
+    return 1
+  }
 
   local child_dataset
   while IFS= read -r child_dataset; do
