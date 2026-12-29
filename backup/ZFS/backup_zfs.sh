@@ -141,7 +141,8 @@ remote_target() {
 }
 
 remote_run() {
-  "${ssh_cmd}" "$(remote_target)" "$@"
+  # -n: without it, ssh swallows the list of child datasets that is still to be copied.
+  "${ssh_cmd}" -n "$(remote_target)" "$@"
 }
 
 get_dataset_mountpoint() {
@@ -557,7 +558,7 @@ rsync_one_dataset() {
     return 1
   fi
   while IFS= read -r child; do
-    [ "${child}" = "${dataset}" ] || excludes+=("--exclude=/${child#"${dataset}"/}")
+    [ "${child}" = "${dataset}" ] || excludes+=("--exclude=/${child#"${dataset}"/}/")
   done <<< "${datasets}"
 
   log "Creating temporary ZFS snapshot for rsync: ${dataset}@${snapshot_name}"
